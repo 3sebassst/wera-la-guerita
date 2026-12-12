@@ -1,0 +1,324 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WERA | Aguachiles La Guerita</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5f3;color:#202820;font-family:Arial,sans-serif}
+header{background:#172c25;color:white;padding:22px}
+header h1{margin:0;font-size:27px;letter-spacing:3px}
+header p{margin:5px 0 0;color:#c4d4c9;font-size:12px}
+main{max-width:850px;margin:auto;padding:18px}
+.card{background:white;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 2px 12px #0000000a}
+h2{font-size:18px;margin:0 0 14px}
+h3{font-size:15px}
+input,select,button{width:100%;padding:13px;border:1px solid #d8ded9;border-radius:9px;font-size:15px;margin:6px 0}
+button{background:#1d4938;color:white;border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#e7eee9;color:#1d4938}
+button.danger{background:#9c3838}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric{background:#f0f5f1;padding:14px;border-radius:10px}
+.metric small{color:#68766c}
+.metric strong{display:block;font-size:22px;margin-top:7px}
+.muted{color:#78827b;font-size:13px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #edf0ed}
+.hidden{display:none}
+nav{display:flex;gap:7px;overflow:auto;margin:12px 0}
+nav button{min-width:90px;padding:11px 8px}
+nav button.active{background:#b9d3c1;color:#173b2b}
+#message{padding:10px;color:#9b3939;font-size:13px}
+@media(max-width:500px){.grid{grid-template-columns:1fr 1fr}main{padding:12px}}
+</style>
+</head>
+<body>
+<header>
+<h1>WERA</h1>
+<p>CONTROL DE NEGOCIO · AGUACHILES LA GUERITA</p>
+</header>
+
+<main>
+<section id="login" class="card">
+<h2>Acceso a WERA</h2>
+<p class="muted">Inicia sesión con tu correo o crea tu cuenta.</p>
+<input id="email" type="email" placeholder="Correo electrónico">
+<input id="password" type="password" placeholder="Contraseña">
+<button onclick="login()">Iniciar sesión</button>
+<button class="secondary" onclick="signup()">Crear cuenta</button>
+<div id="message"></div>
+</section>
+
+<section id="app" class="hidden">
+<div class="row">
+  <div><strong>Aguachiles La Guerita</strong><div class="muted" id="today"></div></div>
+  <button class="secondary" style="width:auto" onclick="logout()">Salir</button>
+</div>
+
+<nav>
+<button class="active" onclick="showTab('home',this)">Resumen</button>
+<button onclick="showTab('sales',this)">Ventas</button>
+<button onclick="showTab('expenses',this)">Gastos</button>
+<button onclick="showTab('history',this)">Historial</button>
+</nav>
+
+<div id="home" class="tab">
+<div class="grid">
+<div class="metric"><small>Ventas del día</small><strong id="totalSales">$0</strong></div>
+<div class="metric"><small>Gastos del día</small><strong id="totalExpenses">$0</strong></div>
+<div class="metric"><small>Resultado</small><strong id="net">$0</strong></div>
+<div class="metric"><small>Efectivo esperado</small><strong id="cash">$0</strong></div>
+</div>
+<div class="card">
+<h2>Actividad de hoy</h2>
+<div id="activity" class="muted">Sin movimientos todavía.</div>
+</div>
+</div>
+
+<div id="sales" class="tab hidden">
+<div class="card">
+<h2>Registrar venta</h2>
+<label>Producto</label>
+<select id="product"></select>
+<label>Cantidad</label>
+<input id="quantity" type="number" min="1" value="1">
+<label>Forma de pago</label>
+<select id="payment"><option value="cash">Efectivo</option><option value="transfer">Transferencia</option></select>
+<button onclick="addSale()">Guardar venta</button>
+</div>
+<div class="card"><h2>Ventas de hoy</h2><div id="salesList"></div></div>
+</div>
+
+<div id="expenses" class="tab hidden">
+<div class="card">
+<h2>Registrar gasto</h2>
+<input id="concept" placeholder="Concepto del gasto">
+<select id="category">
+<option>Verduras</option><option>Camarón</option>
+<option>Pescado y mariscos</option><option>Clamatos</option>
+<option>Hielo</option><option>Desechables</option>
+<option>Cucharas</option><option>Vasos de unicel</option>
+<option>Gasolina</option><option>Otros</option>
+</select>
+<input id="amount" type="number" min="0.01" step="0.01" placeholder="Importe en pesos">
+<select id="expensePayment"><option value="cash">Pagado en efectivo</option><option value="transfer">Pagado por transferencia</option></select>
+<select id="expenseType"><option value="insumo">Compra de insumos</option><option value="imprevisto">Imprevisto</option></select>
+<button onclick="addExpense()">Guardar gasto</button>
+</div>
+<div class="card"><h2>Gastos de hoy</h2><div id="expensesList"></div></div>
+</div>
+
+<div id="history" class="tab hidden">
+<div class="card">
+<h2>Historial de jornadas</h2>
+<p class="muted">Consulta los registros de días anteriores.</p>
+<input id="historyDate" type="date">
+<button onclick="loadHistory()">Consultar día</button>
+<div id="historyResult"></div>
+</div>
+</div>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://zovbhkcyvrjyzqosgivi.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpvdmJoa2N5dnJqeXpxb3NnaXZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwODkzNDAsImV4cCI6MjExMjY2NTM0MH0.K9D_3FqJk-xhphuSqaEjiIlhoIXsk-SF6fK3XUUx5aU";
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+
+let user=null, business=null, session=null, products=[];
+let sales=[], expenses=[];
+
+const money = n => new Intl.NumberFormat("es-MX",{style:"currency",currency:"MXN"}).format(Number(n||0));
+const today = () => {
+  const d=new Date();
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+};
+const msg = t => document.getElementById("message").textContent=t;
+
+async function login(){
+  const {data,error}=await db.auth.signInWithPassword({
+    email:email.value.trim(),password:password.value
+  });
+  if(error){msg(error.message);return}
+  user=data.user;
+  await startApp();
+}
+
+async function signup(){
+  const {data,error}=await db.auth.signUp({
+    email:email.value.trim(),password:password.value
+  });
+  if(error){msg(error.message);return}
+  if(!data.session){
+    msg("Revisa tu correo y confirma tu cuenta. Después inicia sesión.");
+    return;
+  }
+  user=data.user;
+  await startApp();
+}
+
+async function logout(){
+  await db.auth.signOut();
+  location.reload();
+}
+
+async function startApp(){
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  document.getElementById("today").textContent=today();
+  await loadBusiness();
+}
+
+async function loadBusiness(){
+  let {data,error}=await db.from("businesses")
+    .select("*").eq("owner_id",user.id).limit(1);
+
+  if(error){alert("Error al consultar negocio: "+error.message);return}
+
+  if(!data || data.length===0){
+    const result=await db.from("businesses")
+      .insert({owner_id:user.id,name:"Aguachiles La Guerita"})
+      .select().single();
+    if(result.error){alert("No se pudo crear el negocio: "+result.error.message);return}
+    business=result.data;
+  }else business=data[0];
+
+  await loadProducts();
+  await loadSession();
+}
+
+async function loadProducts(){
+  let {data,error}=await db.from("products")
+    .select("*").eq("business_id",business.id).eq("active",true).order("name");
+  if(error){alert(error.message);return}
+  products=data||[];
+
+  if(products.length===0){
+    const initial=[
+      ["Birria 1/2 litro",180],["Birria 1 litro",200],
+      ["Birriamen 1/2 litro",150],["Birriamen 1 litro",190],
+      ["Aguachiles",200],["Tosti ceviches",150],
+      ["Clamato preparado especial",150],
+      ["Clamato preparado sencillo",100]
+    ];
+    const rows=initial.map(p=>({business_id:business.id,name:p[0],price:p[1]}));
+    const result=await db.from("products").insert(rows);
+    if(result.error){alert("Error al cargar productos: "+result.error.message);return}
+    let again=await db.from("products").select("*")
+      .eq("business_id",business.id).eq("active",true).order("name");
+    products=again.data||[];
+  }
+  product.innerHTML=products.map(p=>
+    `<option value="${p.id}">${p.name} · ${money(p.price)}</option>`
+  ).join("");
+}
+
+async function loadSession(){
+  const date=today();
+  let {data,error}=await db.from("work_sessions")
+    .select("*").eq("business_id",business.id).eq("work_date",date).maybeSingle();
+  if(error){alert(error.message);return}
+  if(!data){
+    const result=await db.from("work_sessions")
+      .insert({business_id:business.id,work_date:date,opening_cash:0})
+      .select().single();
+    if(result.error){alert("Error al abrir jornada: "+result.error.message);return}
+    session=result.data;
+  }else session=data;
+  await refresh();
+}
+
+async function refresh(){
+  const s=await db.from("sales").select("*")
+    .eq("business_id",business.id).eq("session_id",session.id).order("sold_at",{ascending:false});
+  const e=await db.from("expenses").select("*")
+    .eq("business_id",business.id).eq("session_id",session.id).order("expense_date",{ascending:false});
+  if(s.error||e.error){alert((s.error||e.error).message);return}
+  sales=s.data||[];expenses=e.data||[];
+  const saleTotal=sales.reduce((a,x)=>a+Number(x.total_amount),0);
+  const expenseTotal=expenses.reduce((a,x)=>a+Number(x.amount),0);
+  const cashSales=sales.filter(x=>x.payment_method==="cash").reduce((a,x)=>a+Number(x.total_amount),0);
+  const cashExpenses=expenses.filter(x=>x.payment_method==="cash").reduce((a,x)=>a+Number(x.amount),0);
+  document.getElementById("totalSales").textContent=money(saleTotal);
+  document.getElementById("totalExpenses").textContent=money(expenseTotal);
+  document.getElementById("net").textContent=money(saleTotal-expenseTotal);
+  document.getElementById("cash").textContent=money(Number(session.opening_cash)+cashSales-cashExpenses);
+  document.getElementById("salesList").innerHTML=sales.map(x=>
+    `<div class="row"><span>${new Date(x.sold_at).toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"})} · ${x.payment_method==="cash"?"Efectivo":"Transferencia"}</span><strong>${money(x.total_amount)}</strong></div>`
+  ).join("")||"Sin ventas.";
+  document.getElementById("expensesList").innerHTML=expenses.map(x=>
+    `<div class="row"><span>${x.concept} · ${x.category}<br><small>${x.payment_method==="cash"?"Efectivo":"Transferencia"}</small></span><strong>${money(x.amount)}</strong></div>`
+  ).join("")||"Sin gastos.";
+  document.getElementById("activity").textContent=
+    sales.length+" ventas registradas · "+expenses.length+" gastos registrados.";
+}
+
+async function addSale(){
+  const p=products.find(x=>x.id===product.value);
+  const q=Number(quantity.value);
+  if(!p||!Number.isFinite(q)||q<=0){alert("Revisa producto y cantidad.");return}
+  if(session.status==="closed"){alert("La jornada está cerrada.");return}
+  const total=Number(p.price)*q;
+  const result=await db.from("sales").insert({
+    business_id:business.id,session_id:session.id,
+    payment_method:payment.value,total_amount:total
+  }).select().single();
+  if(result.error){alert(result.error.message);return}
+  const detail=await db.from("sale_items").insert({
+    business_id:business.id,sale_id:result.data.id,
+    product_id:p.id,product_name:p.name,quantity:q,unit_price:p.price
+  });
+  if(detail.error){alert("La venta se guardó, pero falló su detalle: "+detail.error.message);return}
+  quantity.value=1;
+  await refresh();
+  alert("Venta registrada: "+money(total));
+}
+
+async function addExpense(){
+  const concept=document.getElementById("concept").value.trim();
+  const amount=Number(document.getElementById("amount").value);
+  if(!concept||!Number.isFinite(amount)||amount<=0){alert("Escribe concepto e importe válido.");return}
+  if(session.status==="closed"){alert("La jornada está cerrada.");return}
+  const {error}=await db.from("expenses").insert({
+    business_id:business.id,session_id:session.id,
+    concept,category:category.value,amount,
+    payment_method:expensePayment.value,expense_type:expenseType.value
+  });
+  if(error){alert(error.message);return}
+  document.getElementById("concept").value="";
+  document.getElementById("amount").value="";
+  await refresh();
+  alert("Gasto registrado.");
+}
+
+function showTab(id,button){
+  document.querySelectorAll(".tab").forEach(x=>x.classList.add("hidden"));
+  document.getElementById(id).classList.remove("hidden");
+  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+  button.classList.add("active");
+}
+
+async function loadHistory(){
+  const date=document.getElementById("historyDate").value;
+  if(!date){alert("Selecciona una fecha.");return}
+  const {data,error}=await db.from("work_sessions").select("*")
+    .eq("business_id",business.id).eq("work_date",date).maybeSingle();
+  if(error){alert(error.message);return}
+  if(!data){historyResult.textContent="No hay jornada registrada para esa fecha.";return}
+  const [s,e]=await Promise.all([
+    db.from("sales").select("*").eq("session_id",data.id),
+    db.from("expenses").select("*").eq("session_id",data.id)
+  ]);
+  const st=(s.data||[]).reduce((a,x)=>a+Number(x.total_amount),0);
+  const et=(e.data||[]).reduce((a,x)=>a+Number(x.amount),0);
+  historyResult.innerHTML=`<div class="metric"><p>Ventas: <strong>${money(st)}</strong></p><p>Gastos: <strong>${money(et)}</strong></p><p>Resultado: <strong>${money(st-et)}</strong></p></div>`;
+}
+
+db.auth.getSession().then(({data})=>{
+  if(data.session){user=data.session.user;startApp()}
+});
+</script>
+</body>
+</html>
